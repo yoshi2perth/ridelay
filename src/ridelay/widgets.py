@@ -140,7 +140,7 @@ class MetricsText:
         self.line_height = 72 * u
 
     def format(self, field: str, tel: Telemetry, ts: float) -> str:
-        if self.cfg.interpolate_metrics:
+        if self.cfg.interpolate_power and field in ("power", "wkg"):
             if field == "wkg":
                 p = float(tel.interp("power", ts))
                 v = p / self.cfg.weight if self.cfg.weight else float("nan")

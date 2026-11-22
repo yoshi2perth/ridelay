@@ -75,9 +75,9 @@ MapColorOpt = Annotated[str, typer.Option("--map-color", help="コース線の�
 FontOpt = Annotated[Optional[str], typer.Option("--font", help="フォント名 または .ttf/.otf のパス")]
 SmoothOpt = Annotated[float, typer.Option("--smooth", help="速度の平滑化 (秒)")]
 PowerSmoothOpt = Annotated[float, typer.Option("--power-smooth", help="パワーの平滑化 (秒, 3 = 3秒平均)")]
-InterpolateMetricsOpt = Annotated[bool, typer.Option(
-    "--interpolate-metrics", "--smooth-metrics",
-    help="数値表示を1秒ごとの固定更新ではなく、フレーム間で線形補間して滑らかに表示する",
+InterpolatePowerOpt = Annotated[bool, typer.Option(
+    "--interpolate-power", "--smooth-power", "--interpolate-metrics", "--smooth-metrics",
+    help="パワー表示を1秒ごとの固定更新ではなく、フレーム間で線形補間して滑らかに表示する",
 )]
 
 
@@ -120,7 +120,7 @@ def _build_config(tel: Telemetry, size: str, fps: str, start: Optional[str], end
                   duration: Optional[str], weight: Optional[float], fields: str,
                   no_gauge: bool, no_map: bool, map_scope: MapScope, map_size: str,
                   scale: float, max_speed: float, text_color: str, dot_color: str,
-                  map_color: str, font: Optional[str], interpolate_metrics: bool = False,
+                  map_color: str, font: Optional[str], interpolate_power: bool = False,
                   quiet: bool = False) -> RenderConfig:
     try:
         w, h = parse_size(size)
@@ -152,7 +152,7 @@ def _build_config(tel: Telemetry, size: str, fps: str, start: Optional[str], end
         width=w, height=h, fps=fps_v, start_s=s, end_s=e, fields=ok_fields, weight=weight,
         scale=scale, max_speed=max_speed, show_gauge=not no_gauge, show_map=not no_map,
         map_scope=map_scope.value, map_width=mw, map_height=mh,
-        interpolate_metrics=interpolate_metrics, **colors, **font_kw,
+        interpolate_power=interpolate_power, **colors, **font_kw,
     )
 
 
@@ -185,14 +185,14 @@ def render(
     font: FontOpt = None,
     smooth: SmoothOpt = 3.0,
     power_smooth: PowerSmoothOpt = 3.0,
-    interpolate_metrics: InterpolateMetricsOpt = False,
+    interpolate_power: InterpolatePowerOpt = False,
     jobs: Annotated[int, typer.Option("--jobs", "-j", help="並列プロセス数")] = default_jobs(),
 ) -> None:
     """GPX / TCX からアルファ付きのオーバーレイ動画を書き出す."""
     tel = _load(gpx, smooth, power_smooth)
     cfg = _build_config(tel, size, fps, start, end, duration, weight, fields, no_gauge, no_map,
                         map_scope, map_size, scale, max_speed, text_color, dot_color,
-                        map_color, font, interpolate_metrics=interpolate_metrics)
+                        map_color, font, interpolate_power=interpolate_power)
     out = output or gpx.with_name(gpx.stem + "_overlay" + encoder.EXTENSIONS[fmt.value])
     if fmt != Format.png and out.suffix.lower() != encoder.EXTENSIONS[fmt.value]:
         console.print(f"[yellow]注意:[/] {fmt.value} の推奨拡張子は {encoder.EXTENSIONS[fmt.value]} です")
@@ -203,7 +203,7 @@ def render(
         f"{float(cfg.fps):g}fps, {format_hms(cfg.duration)}, {total} フレーム, jobs={jobs})[/]"
     )
     console.print(f"[bold]表示:[/] {', '.join(cfg.fields) or '(数値なし)'}"
-                  f"{' (滑らか補間)' if cfg.interpolate_metrics else ''}"
+                  f"{' (パワー滑らか補間)' if cfg.interpolate_power else ''}"
                   f"{' + ゲージ' if cfg.show_gauge else ''}{' + マップ' if cfg.show_map else ''}")
 
     t0 = time.time()
@@ -249,13 +249,13 @@ def preview(
     font: FontOpt = None,
     smooth: SmoothOpt = 3.0,
     power_smooth: PowerSmoothOpt = 3.0,
-    interpolate_metrics: InterpolateMetricsOpt = False,
+    interpolate_power: InterpolatePowerOpt = False,
 ) -> None:
     """1 フレームだけ PNG に書き出して見た目を確認する."""
     tel = _load(gpx, smooth, power_smooth)
     cfg = _build_config(tel, size, "30", start, end, duration, weight, fields, no_gauge, no_map,
                         map_scope, map_size, scale, max_speed, text_color, dot_color,
-                        map_color, font, interpolate_metrics=interpolate_metrics)
+                        map_color, font, interpolate_power=interpolate_power)
     try:
         ts = parse_time_spec(at, tel.start) if at else cfg.start_s
         bg = parse_color(background) if background else None
